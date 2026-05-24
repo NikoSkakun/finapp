@@ -1,0 +1,75 @@
+name: testflight
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "Override build number (default: GitHub run number)"
+        required: false
+
+jobs:
+  ios:
+    runs-on: macos-14
+    timeout-minutes: 60
+    env:
+      APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+      APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+      APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+      MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+      MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+      MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+      KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+      BUILD_NUMBER: ${{ github.event.inputs.build_number || github.run_number }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_15.4.app
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.2"
+          bundler-cache: true
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.27.x
+          cache: true
+
+      - name: Generate platform folders
+        run: |
+          flutter create \
+            --project-name finapp \
+            --org com.finapp \
+            --platforms=ios,android \
+            --no-overwrite .
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      - name: Pod install
+        working-directory: ios
+        run: pod install --repo-update
+
+      - name: Build IPA
+        run: |
+          flutter build ipa \
+            --release \
+            --build-number=${BUILD_NUMBER} \
+            --export-options-plist=ios/ExportOptions.plist
+
+      - name: Upload to TestFlight via fastlane
+        working-directory: ios
+        run: bundle exec fastlane beta
+
+      - name: Upload IPA artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: finapp-ipa
+          path: build/ios/ipa/*.ipa
+          if-no-files-found: ignore

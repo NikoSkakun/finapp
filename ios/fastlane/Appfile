@@ -1,0 +1,2 @@
+app_identifier("com.finapp.finapp")
+# itc_team_id and team_id are pulled from the App Store Connect API key.
