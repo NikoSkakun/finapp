@@ -28,6 +28,13 @@ enum Fmt {
         return v < 0 ? "−\(s)" : "+\(s)"
     }
 
+    /// For balances / net worth: shows a leading − for negative amounts (an
+    /// account can be in the red), but no + for positive ones.
+    static func balance(_ v: Double, currency: String = "USD") -> String {
+        let s = currencyFormatter(currency).string(from: NSNumber(value: abs(v))) ?? "\(abs(v))"
+        return v < 0 ? "−\(s)" : s
+    }
+
     /// Short form for tight spaces: $1.2K / $3.4M.
     static func compactMoney(_ v: Double, currency: String = "USD") -> String {
         let a = abs(v)

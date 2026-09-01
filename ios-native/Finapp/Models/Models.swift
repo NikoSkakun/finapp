@@ -33,12 +33,28 @@ struct Account: Identifiable, Equatable, Hashable {
     var name: String
     var type: AccountType
     var currency: String = "USD"
+    /// May be negative — an account can start in debt.
     var openingBalance: Double = 0
     /// 32-bit ARGB, as stored by the Flutter original.
     var color: Int
     var icon: String
     var archived: Bool = false
     var sortOrder: Int = 0
+
+    // Credit line: a debt that grows by `creditDailyAmount` every day since
+    // `creditStartDate`. Lets a card/loan start (and stay) in the negative.
+    // 0 / nil = not a credit account.
+    var creditDailyAmount: Double = 0
+    var creditStartDate: Date? = nil
+
+    var isCredit: Bool { creditDailyAmount > 0 && creditStartDate != nil }
+
+    /// Debt accrued so far (a positive number to subtract from the balance).
+    func accruedDebt(asOf date: Date = Date()) -> Double {
+        guard creditDailyAmount > 0, let start = creditStartDate else { return 0 }
+        let days = Calendar.current.dateComponents([.day], from: start.startOfDay, to: date.startOfDay).day ?? 0
+        return creditDailyAmount * Double(max(0, days))
+    }
 }
 
 // MARK: - Category

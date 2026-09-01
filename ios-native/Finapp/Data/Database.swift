@@ -26,7 +26,7 @@ struct Row {
 final class Database {
     private var db: OpaquePointer?
     private let queue = DispatchQueue(label: "finapp.db")
-    static let schemaVersion: Int32 = 1
+    static let schemaVersion: Int32 = 2
 
     init(url: URL) throws {
         if sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil) != SQLITE_OK {
@@ -104,7 +104,9 @@ final class Database {
                   color INTEGER NOT NULL,
                   icon TEXT NOT NULL,
                   archived INTEGER NOT NULL DEFAULT 0,
-                  sort_order INTEGER NOT NULL DEFAULT 0
+                  sort_order INTEGER NOT NULL DEFAULT 0,
+                  credit_daily REAL NOT NULL DEFAULT 0,
+                  credit_start_date INTEGER
                 );
                 CREATE TABLE categories (
                   id TEXT PRIMARY KEY,
@@ -144,6 +146,12 @@ final class Database {
                   FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
                 );
             """)
+        }
+        if version == 1 {
+            // v1 -> v2: credit line (daily accrual) so an account can start negative.
+            // (A fresh install already created these columns in the block above.)
+            try exec("ALTER TABLE accounts ADD COLUMN credit_daily REAL NOT NULL DEFAULT 0;")
+            try exec("ALTER TABLE accounts ADD COLUMN credit_start_date INTEGER;")
         }
         try exec("PRAGMA user_version = \(Self.schemaVersion);")
     }

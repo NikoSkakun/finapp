@@ -12,8 +12,9 @@ struct AccountsView: View {
                     HStack {
                         Text(Loc.s("Чистий капітал", "Net worth")).font(.subheadline)
                         Spacer()
-                        Text(Fmt.money(app.netWorth, currency: app.primaryCurrency))
+                        Text(Fmt.balance(app.netWorth, currency: app.primaryCurrency))
                             .font(.headline).monospacedDigit()
+                            .foregroundStyle(app.netWorth < 0 ? .red : .primary)
                     }
                 }
                 Section(Loc.s("Рахунки", "Accounts")) {
@@ -33,11 +34,12 @@ struct AccountsView: View {
                                 AccountCoin(account: a, size: 38)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(a.name).font(.body)
-                                    Text(a.type.label).font(.caption).foregroundStyle(.secondary)
+                                    Text(accountSubtitle(a)).font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text(Fmt.money(app.balance(a.id), currency: a.currency))
+                                Text(Fmt.balance(app.balance(a.id), currency: a.currency))
                                     .font(.callout.weight(.medium)).monospacedDigit()
+                                    .foregroundStyle(app.balance(a.id) < 0 ? .red : .primary)
                             }
                         }
                         .buttonStyle(.plain)
@@ -69,6 +71,12 @@ struct AccountsView: View {
             }
         }
     }
+
+    /// Account type, plus the daily credit rate for a credit account.
+    private func accountSubtitle(_ a: Account) -> String {
+        guard a.isCredit else { return a.type.label }
+        return "\(a.type.label) · \(Fmt.balance(-a.creditDailyAmount, currency: a.currency))/\(Loc.s("день", "day"))"
+    }
 }
 
 struct AccountEditor: View {
@@ -78,6 +86,20 @@ struct AccountEditor: View {
     var isNew = false
 
     @State private var openingText = ""
+    @State private var creditEnabled = false
+    @State private var creditDailyText = ""
+    @State private var creditStart = Date()
+
+    private func trimmed(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(v) }
+    private var creditDaily: Double { Double(creditDailyText.replacingOccurrences(of: ",", with: ".")) ?? 0 }
+    /// Live preview of what the credit has accrued so far.
+    private var previewAccrued: Double {
+        guard creditEnabled, creditDaily > 0 else { return 0 }
+        var a = account
+        a.creditDailyAmount = creditDaily
+        a.creditStartDate = creditStart
+        return a.accruedDebt()
+    }
 
     var body: some View {
         NavigationStack {
@@ -93,11 +115,41 @@ struct AccountEditor: View {
                         Text(Loc.s("Початковий баланс", "Opening balance"))
                         Spacer()
                         TextField("0", text: $openingText)
-                            .keyboardType(.numbersAndPunctuation)
+                            .keyboardType(.numbersAndPunctuation)   // allows a leading −
                             .multilineTextAlignment(.trailing)
                             .monospacedDigit()
                     }
+                } footer: {
+                    Text(Loc.s("Можна вказати відʼємне значення, щоб почати рахунок у мінусі.",
+                               "Enter a negative value to start the account in the red."))
                 }
+
+                Section {
+                    Toggle(Loc.s("Кредит (нарахування щодня)", "Credit (accrues daily)"), isOn: $creditEnabled.animation())
+                    if creditEnabled {
+                        HStack {
+                            Text(Loc.s("Щоденна сума", "Daily amount"))
+                            Spacer()
+                            TextField("0", text: $creditDailyText)
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.trailing)
+                                .monospacedDigit()
+                        }
+                        DatePicker(Loc.s("Дата початку", "Start date"), selection: $creditStart, displayedComponents: .date)
+                        if previewAccrued > 0 {
+                            LabeledContent(Loc.s("Нараховано на сьогодні", "Accrued so far")) {
+                                Text(Fmt.balance(-previewAccrued, currency: account.currency))
+                                    .foregroundStyle(.red).monospacedDigit()
+                            }
+                        }
+                    }
+                } header: {
+                    Text(Loc.s("Кредит", "Credit"))
+                } footer: {
+                    Text(Loc.s("Борг зростає на вказану суму щодня від дати початку — так рахунок може стартувати в мінусі. Оберіть дату в минулому, щоб борг уже був нарахований.",
+                               "The debt grows by this amount every day from the start date — so the account can start negative. Pick a past date to have debt already accrued."))
+                }
+
                 Section {
                     IconColorPicker(icon: $account.icon, color: $account.color)
                 }
@@ -117,6 +169,13 @@ struct AccountEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(Loc.s("Зберегти", "Save")) {
                         account.openingBalance = Double(openingText.replacingOccurrences(of: ",", with: ".")) ?? 0
+                        if creditEnabled && creditDaily > 0 {
+                            account.creditDailyAmount = creditDaily
+                            account.creditStartDate = creditStart
+                        } else {
+                            account.creditDailyAmount = 0
+                            account.creditStartDate = nil
+                        }
                         if account.name.trimmingCharacters(in: .whitespaces).isEmpty { account.name = Loc.s("Рахунок", "Account") }
                         app.saveAccount(account)
                         dismiss()
@@ -124,7 +183,10 @@ struct AccountEditor: View {
                 }
             }
             .onAppear {
-                openingText = account.openingBalance == 0 ? "" : String(account.openingBalance)
+                openingText = account.openingBalance == 0 ? "" : trimmed(account.openingBalance)
+                creditEnabled = account.isCredit
+                creditDailyText = account.creditDailyAmount == 0 ? "" : trimmed(account.creditDailyAmount)
+                creditStart = account.creditStartDate ?? Date()
                 if isNew { account.sortOrder = app.accounts.count }
             }
         }

@@ -72,7 +72,12 @@ final class AppState: ObservableObject {
 
     func account(_ id: String?) -> Account? { id.flatMap { i in accounts.first { $0.id == i } } }
     func category(_ id: String?) -> Category? { id.flatMap { i in categories.first { $0.id == i } } }
-    func balance(_ id: String) -> Double { balances[id] ?? 0 }
+
+    /// Balance = the SQL balance (opening + transactions) minus any credit that
+    /// has accrued to date. Computed live so the debt grows each day.
+    func balance(_ id: String) -> Double {
+        (balances[id] ?? 0) - (account(id)?.accruedDebt() ?? 0)
+    }
 
     var netWorth: Double { accounts.reduce(0) { $0 + balance($1.id) } }
     /// Currency of the first account — the app is single-currency in practice.

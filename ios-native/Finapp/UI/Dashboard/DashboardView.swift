@@ -28,7 +28,7 @@ struct DashboardView: View {
     private var netWorthCard: some View {
         VStack(spacing: 6) {
             Text(Loc.s("Чистий капітал", "Net worth")).font(.caption).foregroundStyle(.white.opacity(0.8))
-            Text(Fmt.money(app.netWorth, currency: app.primaryCurrency))
+            Text(Fmt.balance(app.netWorth, currency: app.primaryCurrency))
                 .font(.system(size: 34, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
                 .monospacedDigit()
@@ -74,8 +74,9 @@ struct DashboardView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             AccountCoin(account: a, size: 40)
                             Text(a.name).font(.caption).lineLimit(1)
-                            Text(Fmt.money(app.balance(a.id), currency: a.currency))
+                            Text(Fmt.balance(app.balance(a.id), currency: a.currency))
                                 .font(.callout.weight(.semibold)).monospacedDigit()
+                                .foregroundStyle(app.balance(a.id) < 0 ? .red : .primary)
                                 .lineLimit(1).minimumScaleFactor(0.7)
                         }
                         .frame(width: 130, alignment: .leading)
