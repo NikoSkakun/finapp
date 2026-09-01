@@ -72,10 +72,14 @@ struct AccountsView: View {
         }
     }
 
-    /// Account type, plus the daily credit rate for a credit account.
+    /// Account type — or, for a credit account, "Credit" plus its daily rate.
     private func accountSubtitle(_ a: Account) -> String {
         guard a.isCredit else { return a.type.label }
-        return "\(a.type.label) · \(Fmt.balance(-a.creditDailyAmount, currency: a.currency))/\(Loc.s("день", "day"))"
+        var s = Loc.s("Кредит", "Credit")
+        if a.creditDailyAmount > 0 {
+            s += " · \(Fmt.balance(-a.creditDailyAmount, currency: a.currency))/\(Loc.s("день", "day"))"
+        }
+        return s
     }
 }
 
@@ -87,15 +91,19 @@ struct AccountEditor: View {
 
     @State private var openingText = ""
     @State private var creditEnabled = false
+    @State private var creditPrincipalText = ""
     @State private var creditDailyText = ""
     @State private var creditStart = Date()
 
     private func trimmed(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(v) }
-    private var creditDaily: Double { Double(creditDailyText.replacingOccurrences(of: ",", with: ".")) ?? 0 }
-    /// Live preview of what the credit has accrued so far.
-    private var previewAccrued: Double {
-        guard creditEnabled, creditDaily > 0 else { return 0 }
+    private func num(_ s: String) -> Double { Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
+    private var creditPrincipal: Double { num(creditPrincipalText) }
+    private var creditDaily: Double { num(creditDailyText) }
+    /// Live preview of the total debt owed today (principal + accrual).
+    private var previewDebt: Double {
+        guard creditEnabled, creditPrincipal > 0 || creditDaily > 0 else { return 0 }
         var a = account
+        a.creditPrincipal = creditPrincipal
         a.creditDailyAmount = creditDaily
         a.creditStartDate = creditStart
         return a.accruedDebt()
@@ -125,10 +133,18 @@ struct AccountEditor: View {
                 }
 
                 Section {
-                    Toggle(Loc.s("Кредит (нарахування щодня)", "Credit (accrues daily)"), isOn: $creditEnabled.animation())
+                    Toggle(Loc.s("Кредит", "Credit"), isOn: $creditEnabled.animation())
                     if creditEnabled {
                         HStack {
-                            Text(Loc.s("Щоденна сума", "Daily amount"))
+                            Text(Loc.s("Сума кредиту", "Credit amount"))
+                            Spacer()
+                            TextField("0", text: $creditPrincipalText)
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.trailing)
+                                .monospacedDigit()
+                        }
+                        HStack {
+                            Text(Loc.s("Щоденне нарахування", "Daily interest"))
                             Spacer()
                             TextField("0", text: $creditDailyText)
                                 .keyboardType(.decimalPad)
@@ -136,9 +152,9 @@ struct AccountEditor: View {
                                 .monospacedDigit()
                         }
                         DatePicker(Loc.s("Дата початку", "Start date"), selection: $creditStart, displayedComponents: .date)
-                        if previewAccrued > 0 {
-                            LabeledContent(Loc.s("Нараховано на сьогодні", "Accrued so far")) {
-                                Text(Fmt.balance(-previewAccrued, currency: account.currency))
+                        if previewDebt > 0 {
+                            LabeledContent(Loc.s("Поточний борг", "Current debt")) {
+                                Text(Fmt.balance(-previewDebt, currency: account.currency))
                                     .foregroundStyle(.red).monospacedDigit()
                             }
                         }
@@ -146,8 +162,8 @@ struct AccountEditor: View {
                 } header: {
                     Text(Loc.s("Кредит", "Credit"))
                 } footer: {
-                    Text(Loc.s("Борг зростає на вказану суму щодня від дати початку — так рахунок може стартувати в мінусі. Оберіть дату в минулому, щоб борг уже був нарахований.",
-                               "The debt grows by this amount every day from the start date — so the account can start negative. Pick a past date to have debt already accrued."))
+                    Text(Loc.s("Борг = сума кредиту плюс щоденне нарахування за кожен день від дати початку. Так рахунок стартує в мінусі, а борг зростає щодня.",
+                               "The debt is the credit amount plus the daily interest for every day since the start date. The account starts negative and the debt grows daily."))
                 }
 
                 Section {
@@ -168,11 +184,13 @@ struct AccountEditor: View {
                 ToolbarItem(placement: .cancellationAction) { Button(Loc.s("Скасувати", "Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(Loc.s("Зберегти", "Save")) {
-                        account.openingBalance = Double(openingText.replacingOccurrences(of: ",", with: ".")) ?? 0
-                        if creditEnabled && creditDaily > 0 {
+                        account.openingBalance = num(openingText)
+                        if creditEnabled && (creditPrincipal > 0 || creditDaily > 0) {
+                            account.creditPrincipal = creditPrincipal
                             account.creditDailyAmount = creditDaily
                             account.creditStartDate = creditStart
                         } else {
+                            account.creditPrincipal = 0
                             account.creditDailyAmount = 0
                             account.creditStartDate = nil
                         }
@@ -185,6 +203,7 @@ struct AccountEditor: View {
             .onAppear {
                 openingText = account.openingBalance == 0 ? "" : trimmed(account.openingBalance)
                 creditEnabled = account.isCredit
+                creditPrincipalText = account.creditPrincipal == 0 ? "" : trimmed(account.creditPrincipal)
                 creditDailyText = account.creditDailyAmount == 0 ? "" : trimmed(account.creditDailyAmount)
                 creditStart = account.creditStartDate ?? Date()
                 if isNew { account.sortOrder = app.accounts.count }

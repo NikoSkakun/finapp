@@ -26,7 +26,7 @@ struct Row {
 final class Database {
     private var db: OpaquePointer?
     private let queue = DispatchQueue(label: "finapp.db")
-    static let schemaVersion: Int32 = 2
+    static let schemaVersion: Int32 = 3
 
     init(url: URL) throws {
         if sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil) != SQLITE_OK {
@@ -91,7 +91,7 @@ final class Database {
     }
 
     private func migrate() throws {
-        let version = try query("PRAGMA user_version;") { $0.int(0) }.first ?? 0
+        var version = try query("PRAGMA user_version;") { $0.int(0) }.first ?? 0
         if version >= Int(Self.schemaVersion) { return }
         if version == 0 {
             try exec("""
@@ -106,7 +106,8 @@ final class Database {
                   archived INTEGER NOT NULL DEFAULT 0,
                   sort_order INTEGER NOT NULL DEFAULT 0,
                   credit_daily REAL NOT NULL DEFAULT 0,
-                  credit_start_date INTEGER
+                  credit_start_date INTEGER,
+                  credit_principal REAL NOT NULL DEFAULT 0
                 );
                 CREATE TABLE categories (
                   id TEXT PRIMARY KEY,
@@ -146,12 +147,18 @@ final class Database {
                   FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
                 );
             """)
+            version = Int(Self.schemaVersion)   // fresh install already has every column
         }
         if version == 1 {
             // v1 -> v2: credit line (daily accrual) so an account can start negative.
-            // (A fresh install already created these columns in the block above.)
             try exec("ALTER TABLE accounts ADD COLUMN credit_daily REAL NOT NULL DEFAULT 0;")
             try exec("ALTER TABLE accounts ADD COLUMN credit_start_date INTEGER;")
+            version = 2
+        }
+        if version == 2 {
+            // v2 -> v3: the credit's principal (loan amount), owed from the start date.
+            try exec("ALTER TABLE accounts ADD COLUMN credit_principal REAL NOT NULL DEFAULT 0;")
+            version = 3
         }
         try exec("PRAGMA user_version = \(Self.schemaVersion);")
     }

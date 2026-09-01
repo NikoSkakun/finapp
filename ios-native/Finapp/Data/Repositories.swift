@@ -2,7 +2,7 @@ import Foundation
 
 struct AccountRepository {
     let db: Database
-    private static let cols = "id, name, type, currency, opening_balance, color, icon, archived, sort_order, credit_daily, credit_start_date"
+    private static let cols = "id, name, type, currency, opening_balance, color, icon, archived, sort_order, credit_daily, credit_start_date, credit_principal"
 
     private func map(_ r: Row) -> Account {
         Account(id: r.string(0), name: r.string(1),
@@ -10,6 +10,7 @@ struct AccountRepository {
                 currency: r.string(3), openingBalance: r.double(4),
                 color: r.int(5), icon: r.string(6),
                 archived: r.bool(7), sortOrder: r.int(8),
+                creditPrincipal: r.double(11),
                 creditDailyAmount: r.double(9), creditStartDate: r.optDate(10))
     }
 
@@ -22,10 +23,10 @@ struct AccountRepository {
 
     func upsert(_ a: Account) throws {
         try db.run("""
-            INSERT OR REPLACE INTO accounts(id, name, type, currency, opening_balance, color, icon, archived, sort_order, credit_daily, credit_start_date)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?);
+            INSERT OR REPLACE INTO accounts(id, name, type, currency, opening_balance, color, icon, archived, sort_order, credit_daily, credit_start_date, credit_principal)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?);
             """, [a.id, a.name, a.type.rawValue, a.currency, a.openingBalance,
-                  a.color, a.icon, a.archived, a.sortOrder, a.creditDailyAmount, a.creditStartDate])
+                  a.color, a.icon, a.archived, a.sortOrder, a.creditDailyAmount, a.creditStartDate, a.creditPrincipal])
     }
 
     func delete(_ id: String) throws { try db.run("DELETE FROM accounts WHERE id = ?;", [id]) }

@@ -41,19 +41,21 @@ struct Account: Identifiable, Equatable, Hashable {
     var archived: Bool = false
     var sortOrder: Int = 0
 
-    // Credit line: a debt that grows by `creditDailyAmount` every day since
-    // `creditStartDate`. Lets a card/loan start (and stay) in the negative.
-    // 0 / nil = not a credit account.
+    // Credit line: a `creditPrincipal` owed from `creditStartDate`, growing by
+    // `creditDailyAmount` every day since. Lets a card/loan start (and stay) in
+    // the negative. All zero / nil = not a credit account.
+    var creditPrincipal: Double = 0
     var creditDailyAmount: Double = 0
     var creditStartDate: Date? = nil
 
-    var isCredit: Bool { creditDailyAmount > 0 && creditStartDate != nil }
+    var isCredit: Bool { creditStartDate != nil && (creditPrincipal > 0 || creditDailyAmount > 0) }
 
-    /// Debt accrued so far (a positive number to subtract from the balance).
+    /// Total debt owed to date — the principal plus the daily accrual so far (a
+    /// positive number to subtract from the balance).
     func accruedDebt(asOf date: Date = Date()) -> Double {
-        guard creditDailyAmount > 0, let start = creditStartDate else { return 0 }
-        let days = Calendar.current.dateComponents([.day], from: start.startOfDay, to: date.startOfDay).day ?? 0
-        return creditDailyAmount * Double(max(0, days))
+        guard let start = creditStartDate, isCredit else { return 0 }
+        let days = max(0, Calendar.current.dateComponents([.day], from: start.startOfDay, to: date.startOfDay).day ?? 0)
+        return creditPrincipal + creditDailyAmount * Double(days)
     }
 }
 
