@@ -42,8 +42,11 @@ final class AppState: ObservableObject {
         txRepo = TransactionRepository(db: db)
         budgetRepo = BudgetRepository(db: db)
 
-        // Restore settings. The app deliberately starts with NO sample data —
-        // the instructions walk the user through creating their own.
+        // The app deliberately starts with NO sample data — the instructions walk
+        // the user through creating their own. Installs seeded by an earlier
+        // build get those untouched rows removed once, here.
+        SeedCleanup.runOnce(db)
+
         let d = UserDefaults.standard
         language = (d.string(forKey: Self.kLanguage).flatMap(Lang.init(rawValue:))) ?? .uk
         Loc.lang = language
