@@ -74,7 +74,7 @@ struct SpendDragView: View {
             }
             .coordinateSpace(name: Self.space)
             .onPreferenceChange(DropFramesKey.self) { frames = $0 }
-            .navigationTitle("Spend")
+            .navigationTitle(Loc.s("Витрати", "Spend"))
             .navigationBarTitleDisplayMode(.inline)
         }
         .sheet(item: $pending) { drop in
@@ -95,16 +95,43 @@ struct SpendDragView: View {
     private var categoryArea: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Press an account below and drag it onto a category.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .padding(.horizontal, 4)
-                group("Expense", app.expenseCategories)
-                group("Income", app.incomeCategories)
+                if app.accounts.isEmpty || app.categories.isEmpty {
+                    emptyHint
+                } else {
+                    Text(Loc.s("Затисніть монету рахунку внизу і перетягніть її на категорію.",
+                               "Press and hold an account coin below, then drag it onto a category."))
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .padding(.horizontal, 4)
+                }
+                group(Loc.s("Витрати", "Expense"), app.expenseCategories)
+                group(Loc.s("Доходи", "Income"), app.incomeCategories)
             }
             .padding(.horizontal, 12)
             .padding(.top, 12)
             .padding(.bottom, 16)
         }
+    }
+
+    /// Shown until there is at least one account and one category to drag between.
+    @ViewBuilder private var emptyHint: some View {
+        let needAccount = app.accounts.isEmpty
+        VStack(alignment: .leading, spacing: 8) {
+            Label(needAccount ? Loc.s("Спочатку створіть рахунок", "Create an account first")
+                              : Loc.s("Тепер додайте категорії", "Now add some categories"),
+                  systemImage: needAccount ? "wallet.pass" : "square.grid.2x2")
+                .font(.headline)
+            Text(needAccount
+                 ? Loc.s("Відкрийте вкладку «Рахунки» → + , щоб додати перший рахунок.",
+                         "Open the Accounts tab → + to add your first account.")
+                 : Loc.s("Відкрийте «Рахунки» → «Категорії», щоб додати категорії витрат і доходів.",
+                         "Open Accounts → Categories to add expense and income categories."))
+                .font(.subheadline).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .fill(Color(argb: kSeedColorARGB).opacity(0.10)))
     }
 
     @ViewBuilder private func group(_ title: String, _ cats: [Category]) -> some View {
@@ -215,8 +242,9 @@ struct AmountSheet: View {
 
     private var title: String {
         switch drop {
-        case let .spend(a, c): return c.kind == .expense ? "Spend from \(a.name)" : "Income to \(a.name)"
-        case .transfer: return "Transfer"
+        case let .spend(a, c): return c.kind == .expense ? Loc.s("Витрата з «\(a.name)»", "Spend from \(a.name)")
+                                     : Loc.s("Дохід на «\(a.name)»", "Income to \(a.name)")
+        case .transfer: return Loc.s("Переказ", "Transfer")
         }
     }
     private var subtitle: String {
@@ -252,13 +280,13 @@ struct AmountSheet: View {
                     .focused($focused)
                     .monospacedDigit()
 
-                TextField("Note (optional)", text: $note)
+                TextField(Loc.s("Нотатка (необовʼязково)", "Note (optional)"), text: $note)
                     .textFieldStyle(.roundedBorder)
 
                 Button {
                     if let amount { onConfirm(amount, note.isEmpty ? nil : note); dismiss() }
                 } label: {
-                    Text("Save").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 14)
+                    Text(Loc.s("Зберегти", "Save")).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 14)
                 }
                 .background(amount == nil ? Color.gray.opacity(0.3) : accent,
                             in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -269,7 +297,7 @@ struct AmountSheet: View {
             }
             .padding(20)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(Loc.s("Скасувати", "Cancel")) { dismiss() } }
             }
             .navigationBarTitleDisplayMode(.inline)
         }

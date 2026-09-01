@@ -12,6 +12,21 @@ final class AppState: ObservableObject {
     @Published private(set) var balances: [String: Double] = [:]
     /// Month in focus for the dashboard / stats / budgets screens.
     @Published var selectedMonth: Date = Date().startOfMonth
+    /// UI language. Ukrainian by default; mirrored into `Loc` so every string
+    /// and formatter follows, and persisted across launches.
+    @Published var language: Lang = .uk {
+        didSet {
+            Loc.lang = language
+            UserDefaults.standard.set(language.rawValue, forKey: Self.kLanguage)
+        }
+    }
+    /// False until the instructions have been shown once.
+    @Published var hasSeenInstructions: Bool = false {
+        didSet { UserDefaults.standard.set(hasSeenInstructions, forKey: Self.kSeenInstructions) }
+    }
+
+    private static let kLanguage = "language"
+    private static let kSeenInstructions = "hasSeenInstructions"
 
     private let db: Database
     private let accountRepo: AccountRepository
@@ -26,7 +41,14 @@ final class AppState: ObservableObject {
         categoryRepo = CategoryRepository(db: db)
         txRepo = TransactionRepository(db: db)
         budgetRepo = BudgetRepository(db: db)
-        try? Seed.ifEmpty(accounts: accountRepo, categories: categoryRepo)
+
+        // Restore settings. The app deliberately starts with NO sample data —
+        // the instructions walk the user through creating their own.
+        let d = UserDefaults.standard
+        language = (d.string(forKey: Self.kLanguage).flatMap(Lang.init(rawValue:))) ?? .uk
+        Loc.lang = language
+        hasSeenInstructions = d.bool(forKey: Self.kSeenInstructions)
+
         reloadAll()
     }
 
@@ -124,6 +146,17 @@ final class AppState: ObservableObject {
         addTransaction(Tx(type: .transfer, amount: amount, accountId: from.id,
                           toAccountId: to.id, date: Date(),
                           note: note?.isEmpty == true ? nil : note))
+    }
+
+    /// Wipe every row (accounts cascade to their transactions).
+    func deleteAllData() {
+        try? db.exec("DELETE FROM transactions_t; DELETE FROM budgets; DELETE FROM categories; DELETE FROM accounts;")
+        reloadAll()
+    }
+
+    func deleteAllTransactions() {
+        try? db.exec("DELETE FROM transactions_t;")
+        reloadAll()
     }
 }
 

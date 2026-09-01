@@ -19,7 +19,11 @@ category** to record spending in a single gesture.
   per-category breakdown and share bars.
 - **Budgets** — monthly limits per category with progress and over-budget state.
 - **Categories** — expense/income, custom icon and colour.
-- Seeded with sensible defaults on first launch, exactly like the original.
+- **Starts completely empty** — no sample data. A first-launch **instructions**
+  screen walks through creating accounts, categories and the drag gesture; it is
+  available any time from Settings → *How it works*.
+- **Ukrainian and English**, Ukrainian by default. Switch in Settings → Language;
+  dates, number formats and the proposed currency for new accounts follow.
 - Local-only storage. No account, no network calls.
 
 ## Stack
@@ -72,13 +76,15 @@ python3 tools/make_xcodeproj.py     # regenerate Finapp.xcodeproj (Xcode 15 comp
 ```
 Finapp/
   App.swift                  @main SwiftUI app
-  Models/                    Account, Category, Tx, Budget · formatting, icons, palette
-  Data/                      Database (raw SQLite) · repositories · seed
+  Models/                    Account, Category, Tx, Budget · formatting, icons
+                             Localization.swift — Lang + Loc.s(uk:en:)
+  Data/                      Database (raw SQLite) · repositories
   Store/AppState.swift       the single ObservableObject source of truth
   UI/
     RootView.swift           5-tab shell + add FAB
     Spend/                   the drag-to-spend screen + amount sheet
     Dashboard/ Transactions/ Stats/ Accounts/ Categories/ Budgets/ Settings/
     Components.swift         account coin, category tile, month switcher, ledger row
+    InstructionsView.swift   first-launch / help walkthrough
 tools/ota/                   build_ipa.sh · mint_ota_profile.py · deploy-ota.sh
 ```

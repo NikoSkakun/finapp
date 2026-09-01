@@ -16,7 +16,7 @@ struct DashboardView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 96)   // clear the FAB + tab bar
             }
-            .navigationTitle("Home")
+            .navigationTitle(Loc.s("Головна", "Home"))
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }
@@ -27,7 +27,7 @@ struct DashboardView: View {
 
     private var netWorthCard: some View {
         VStack(spacing: 6) {
-            Text("Net worth").font(.caption).foregroundStyle(.white.opacity(0.8))
+            Text(Loc.s("Чистий капітал", "Net worth")).font(.caption).foregroundStyle(.white.opacity(0.8))
             Text(Fmt.money(app.netWorth, currency: app.primaryCurrency))
                 .font(.system(size: 34, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
@@ -42,9 +42,9 @@ struct DashboardView: View {
 
     private var incomeExpenseRow: some View {
         HStack(spacing: 12) {
-            totalTile("Income", app.total(.income, in: app.selectedMonth),
+            totalTile(Loc.s("Дохід", "Income"), app.total(.income, in: app.selectedMonth),
                       color: Color(argb: 0xFF34C28A), symbol: "arrow.down.left")
-            totalTile("Expense", app.total(.expense, in: app.selectedMonth),
+            totalTile(Loc.s("Витрати", "Expense"), app.total(.expense, in: app.selectedMonth),
                       color: Color(argb: 0xFFEF5C5C), symbol: "arrow.up.right")
         }
     }
@@ -67,7 +67,7 @@ struct DashboardView: View {
 
     private var accountsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("Accounts") { AccountsView() }
+            sectionHeader(Loc.s("Рахунки", "Accounts")) { AccountsView() }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
                     ForEach(app.accounts) { a in
@@ -91,10 +91,11 @@ struct DashboardView: View {
 
     private var recentSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("Recent") { TransactionsView() }
+            sectionHeader(Loc.s("Останні", "Recent")) { TransactionsView() }
             let recent = Array(app.transactions.prefix(8))
             if recent.isEmpty {
-                Text("No transactions yet — drag an account onto a category on the Spend tab.")
+                Text(Loc.s("Операцій ще немає — перетягніть рахунок на категорію на вкладці «Витрати».",
+                       "No transactions yet — drag an account onto a category on the Spend tab."))
                     .font(.footnote).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 8)
@@ -114,7 +115,7 @@ struct DashboardView: View {
         HStack {
             Text(title).font(.headline)
             Spacer()
-            NavigationLink { destination() } label: { Text("See all").font(.caption) }
+            NavigationLink { destination() } label: { Text(Loc.s("Усі", "See all")).font(.caption) }
         }
     }
 }

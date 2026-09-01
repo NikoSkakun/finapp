@@ -7,12 +7,12 @@ enum AccountType: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .cash: return "Cash"
-        case .bank: return "Bank"
-        case .card: return "Card"
-        case .savings: return "Savings"
-        case .investment: return "Investment"
-        case .loan: return "Loan"
+        case .cash: return Loc.s("Готівка", "Cash")
+        case .bank: return Loc.s("Банк", "Bank")
+        case .card: return Loc.s("Картка", "Card")
+        case .savings: return Loc.s("Заощадження", "Savings")
+        case .investment: return Loc.s("Інвестиції", "Investment")
+        case .loan: return Loc.s("Кредит", "Loan")
         }
     }
     /// Default icon token for a freshly created account of this type.
@@ -46,7 +46,7 @@ struct Account: Identifiable, Equatable, Hashable {
 enum CategoryKind: String, CaseIterable, Identifiable, Codable {
     case expense, income
     var id: String { rawValue }
-    var label: String { self == .expense ? "Expense" : "Income" }
+    var label: String { self == .expense ? Loc.s("Витрати", "Expense") : Loc.s("Дохід", "Income") }
 }
 
 struct Category: Identifiable, Equatable, Hashable {
@@ -67,9 +67,9 @@ enum TxType: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .expense: return "Expense"
-        case .income: return "Income"
-        case .transfer: return "Transfer"
+        case .expense: return Loc.s("Витрата", "Expense")
+        case .income: return Loc.s("Дохід", "Income")
+        case .transfer: return Loc.s("Переказ", "Transfer")
         }
     }
 }
@@ -104,9 +104,9 @@ enum BudgetPeriod: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .weekly: return "Weekly"
-        case .monthly: return "Monthly"
-        case .yearly: return "Yearly"
+        case .weekly: return Loc.s("Щотижня", "Weekly")
+        case .monthly: return Loc.s("Щомісяця", "Monthly")
+        case .yearly: return Loc.s("Щороку", "Yearly")
         }
     }
 }

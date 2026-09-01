@@ -7,10 +7,13 @@ enum Fmt {
     private static var currencyCache: [String: NumberFormatter] = [:]
 
     private static func currencyFormatter(_ code: String, compact: Bool = false) -> NumberFormatter {
-        let key = code + (compact ? "#c" : "")
+        // Keyed by language too: the chosen UI language drives grouping,
+        // separators and symbol placement.
+        let key = "\(code)#\(Loc.lang.rawValue)\(compact ? "c" : "")"
         if let f = currencyCache[key] { return f }
         let f = NumberFormatter()
         f.numberStyle = .currency
+        f.locale = Loc.locale
         f.currencyCode = code
         f.maximumFractionDigits = 2
         f.minimumFractionDigits = 0
@@ -45,22 +48,22 @@ enum Fmt {
     }
 
     static func dateShort(_ d: Date) -> String {
-        d.formatted(.dateTime.month(.abbreviated).day())
+        d.formatted(.dateTime.month(.abbreviated).day().locale(Loc.locale))
     }
 
     /// "Today" / "Yesterday" / weekday within the last week / full date.
     static func dayHeader(_ d: Date) -> String {
         let cal = Calendar.current
-        if cal.isDateInToday(d) { return "Today" }
-        if cal.isDateInYesterday(d) { return "Yesterday" }
+        if cal.isDateInToday(d) { return Loc.s("Сьогодні", "Today") }
+        if cal.isDateInYesterday(d) { return Loc.s("Учора", "Yesterday") }
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: d),
                                       to: cal.startOfDay(for: Date())).day ?? 0
-        if days > 0 && days < 7 { return d.formatted(.dateTime.weekday(.wide)) }
-        return d.formatted(.dateTime.year().month(.wide).day())
+        if days > 0 && days < 7 { return d.formatted(.dateTime.weekday(.wide).locale(Loc.locale)) }
+        return d.formatted(.dateTime.year().month(.wide).day().locale(Loc.locale))
     }
 
     static func month(_ d: Date) -> String {
-        d.formatted(.dateTime.year().month(.wide))
+        d.formatted(.dateTime.year().month(.wide).locale(Loc.locale))
     }
 }
 

@@ -31,8 +31,9 @@ struct StatsView: View {
                     MonthSwitcher(month: $app.selectedMonth)
 
                     if breakdown.isEmpty {
-                        ContentUnavailableView("Nothing spent this month", systemImage: "chart.pie",
-                            description: Text("Expenses you record will break down here."))
+                        ContentUnavailableView(Loc.s("Цього місяця витрат немає", "Nothing spent this month"), systemImage: "chart.pie",
+                            description: Text(Loc.s("Тут зʼявиться розбивка ваших витрат за категоріями.",
+                                                    "Expenses you record will break down here.")))
                             .padding(.top, 40)
                     } else {
                         donut
@@ -42,7 +43,7 @@ struct StatsView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 96)
             }
-            .navigationTitle("Stats")
+            .navigationTitle(Loc.s("Статистика", "Stats"))
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     NavigationLink { BudgetsView() } label: { Image(systemName: "target") }
@@ -58,7 +59,7 @@ struct StatsView: View {
                     .stroke(Color(argb: s.color), style: StrokeStyle(lineWidth: 30, lineCap: .butt))
             }
             VStack(spacing: 2) {
-                Text("Spent").font(.caption).foregroundStyle(.secondary)
+                Text(Loc.s("Витрачено", "Spent")).font(.caption).foregroundStyle(.secondary)
                 Text(Fmt.money(total, currency: app.primaryCurrency))
                     .font(.title3.weight(.bold)).monospacedDigit()
                     .minimumScaleFactor(0.6).lineLimit(1)

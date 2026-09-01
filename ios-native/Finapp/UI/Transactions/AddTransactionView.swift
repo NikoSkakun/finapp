@@ -31,7 +31,7 @@ struct AddTransactionView: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Type", selection: $type) {
+                    Picker(Loc.s("Тип", "Type"), selection: $type) {
                         ForEach(TxType.allCases) { t in Text(t.label).tag(t) }
                     }
                     .pickerStyle(.segmented)
@@ -46,38 +46,38 @@ struct AddTransactionView: View {
                 }
 
                 Section {
-                    Picker(type == .transfer ? "From" : "Account", selection: $accountId) {
+                    Picker(type == .transfer ? Loc.s("З рахунку", "From") : Loc.s("Рахунок", "Account"), selection: $accountId) {
                         ForEach(app.accounts) { a in Text(a.name).tag(a.id) }
                     }
                     if type == .transfer {
-                        Picker("To", selection: $toAccountId) {
-                            Text("Select").tag("")
+                        Picker(Loc.s("На рахунок", "To"), selection: $toAccountId) {
+                            Text(Loc.s("Оберіть", "Select")).tag("")
                             ForEach(app.accounts.filter { $0.id != accountId }) { a in Text(a.name).tag(a.id) }
                         }
                     } else {
-                        Picker("Category", selection: $categoryId) {
-                            Text("None").tag("")
+                        Picker(Loc.s("Категорія", "Category"), selection: $categoryId) {
+                            Text(Loc.s("Немає", "None")).tag("")
                             ForEach(categories) { c in
                                 Label(c.name, systemImage: symbolFor(c.icon)).tag(c.id)
                             }
                         }
                     }
-                    DatePicker("Date", selection: $date, displayedComponents: .date)
+                    DatePicker(Loc.s("Дата", "Date"), selection: $date, displayedComponents: .date)
                 }
 
                 Section {
                     if type != .transfer {
-                        TextField("Payee (optional)", text: $payee)
+                        TextField(Loc.s("Отримувач (необовʼязково)", "Payee (optional)"), text: $payee)
                     }
-                    TextField("Note (optional)", text: $note)
+                    TextField(Loc.s("Нотатка (необовʼязково)", "Note (optional)"), text: $note)
                 }
             }
-            .navigationTitle("Add transaction")
+            .navigationTitle(Loc.s("Нова операція", "Add transaction"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(Loc.s("Скасувати", "Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).disabled(!canSave)
+                    Button(Loc.s("Зберегти", "Save"), action: save).disabled(!canSave)
                 }
             }
             .onAppear {

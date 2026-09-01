@@ -13,7 +13,11 @@ struct BudgetsView: View {
             }
             if app.budgets.isEmpty {
                 Section {
-                    Text("No budgets yet. Set a monthly limit for a category to track it here.")
+                    Text(app.expenseCategories.isEmpty
+                         ? Loc.s("Спочатку створіть категорію витрат — тоді для неї можна буде задати бюджет.",
+                                 "Create an expense category first — then you can set a budget for it.")
+                         : Loc.s("Бюджетів ще немає. Задайте місячний ліміт для категорії, щоб бачити прогрес.",
+                                 "No budgets yet. Set a monthly limit for a category to track it here."))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -23,17 +27,19 @@ struct BudgetsView: View {
                         Button { editing = b } label: { row(b, category) }.buttonStyle(.plain)
                             .swipeActions {
                                 Button(role: .destructive) { app.deleteBudget(b.id) } label: {
-                                    Label("Delete", systemImage: "trash")
+                                    Label(Loc.s("Видалити", "Delete"), systemImage: "trash")
                                 }
                             }
                     }
                 }
             }
         }
-        .navigationTitle("Budgets")
+        .navigationTitle(Loc.s("Бюджети", "Budgets"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
+                // A budget needs an expense category to attach to.
                 Button { creating = true } label: { Image(systemName: "plus") }
+                    .disabled(app.expenseCategories.isEmpty)
             }
         }
         .sheet(item: $editing) { BudgetEditor(budget: $0) }
@@ -77,7 +83,8 @@ struct BudgetsView: View {
             }
             .frame(height: 7)
             if over {
-                Text("Over by \(Fmt.money(spent - b.amount, currency: app.primaryCurrency))")
+                Text(Loc.s("Перевищено на \(Fmt.money(spent - b.amount, currency: app.primaryCurrency))",
+                           "Over by \(Fmt.money(spent - b.amount, currency: app.primaryCurrency))"))
                     .font(.caption2).foregroundStyle(color)
             }
         }
@@ -95,16 +102,16 @@ struct BudgetEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker("Category", selection: $budget.categoryId) {
+                Picker(Loc.s("Категорія", "Category"), selection: $budget.categoryId) {
                     ForEach(app.expenseCategories) { c in
                         Label(c.name, systemImage: symbolFor(c.icon)).tag(c.id)
                     }
                 }
-                Picker("Period", selection: $budget.period) {
+                Picker(Loc.s("Період", "Period"), selection: $budget.period) {
                     ForEach(BudgetPeriod.allCases) { p in Text(p.label).tag(p) }
                 }
                 HStack {
-                    Text("Amount")
+                    Text(Loc.s("Сума", "Amount"))
                     Spacer()
                     TextField("0", text: $amountText)
                         .keyboardType(.decimalPad)
@@ -112,15 +119,15 @@ struct BudgetEditor: View {
                         .monospacedDigit()
                 }
                 if !isNew {
-                    Button("Delete budget", role: .destructive) { app.deleteBudget(budget.id); dismiss() }
+                    Button(Loc.s("Видалити бюджет", "Delete budget"), role: .destructive) { app.deleteBudget(budget.id); dismiss() }
                 }
             }
-            .navigationTitle(isNew ? "New budget" : "Edit budget")
+            .navigationTitle(isNew ? Loc.s("Новий бюджет", "New budget") : Loc.s("Редагувати бюджет", "Edit budget"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(Loc.s("Скасувати", "Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    Button(Loc.s("Зберегти", "Save")) {
                         budget.amount = Double(amountText.replacingOccurrences(of: ",", with: ".")) ?? 0
                         app.saveBudget(budget)
                         dismiss()

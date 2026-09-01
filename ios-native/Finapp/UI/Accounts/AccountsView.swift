@@ -10,13 +10,23 @@ struct AccountsView: View {
             List {
                 Section {
                     HStack {
-                        Text("Net worth").font(.subheadline)
+                        Text(Loc.s("Чистий капітал", "Net worth")).font(.subheadline)
                         Spacer()
                         Text(Fmt.money(app.netWorth, currency: app.primaryCurrency))
                             .font(.headline).monospacedDigit()
                     }
                 }
-                Section("Accounts") {
+                Section(Loc.s("Рахунки", "Accounts")) {
+                    if app.accounts.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(Loc.s("Рахунків ще немає", "No accounts yet")).font(.headline)
+                            Text(Loc.s("Натисніть + угорі, щоб додати перший рахунок — готівку, картку або банківський рахунок.",
+                                       "Tap + above to add your first account — cash, a card or a bank account."))
+                                .font(.subheadline).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.vertical, 6)
+                    }
                     ForEach(app.accounts) { a in
                         Button { editing = a } label: {
                             HStack(spacing: 12) {
@@ -33,19 +43,19 @@ struct AccountsView: View {
                         .buttonStyle(.plain)
                         .swipeActions {
                             Button(role: .destructive) { app.deleteAccount(a.id) } label: {
-                                Label("Delete", systemImage: "trash")
+                                Label(Loc.s("Видалити", "Delete"), systemImage: "trash")
                             }
                         }
                     }
                 }
                 Section {
-                    NavigationLink { CategoriesView() } label: { Label("Categories", systemImage: "square.grid.2x2") }
-                    NavigationLink { BudgetsView() } label: { Label("Budgets", systemImage: "target") }
-                    NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape") }
+                    NavigationLink { CategoriesView() } label: { Label(Loc.s("Категорії", "Categories"), systemImage: "square.grid.2x2") }
+                    NavigationLink { BudgetsView() } label: { Label(Loc.s("Бюджети", "Budgets"), systemImage: "target") }
+                    NavigationLink { SettingsView() } label: { Label(Loc.s("Налаштування", "Settings"), systemImage: "gearshape") }
                 }
                 Color.clear.frame(height: 72).listRowBackground(Color.clear)
             }
-            .navigationTitle("Accounts")
+            .navigationTitle(Loc.s("Рахунки", "Accounts"))
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button { creating = true } label: { Image(systemName: "plus") }
@@ -53,7 +63,8 @@ struct AccountsView: View {
             }
             .sheet(item: $editing) { AccountEditor(account: $0) }
             .sheet(isPresented: $creating) {
-                AccountEditor(account: Account(name: "", type: .cash, color: palette[0], icon: "wallet"),
+                AccountEditor(account: Account(name: "", type: .cash, currency: Loc.lang.defaultCurrency,
+                                               color: palette[0], icon: "wallet"),
                               isNew: true)
             }
         }
@@ -72,14 +83,14 @@ struct AccountEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $account.name)
-                    Picker("Type", selection: $account.type) {
+                    TextField(Loc.s("Назва", "Name"), text: $account.name)
+                    Picker(Loc.s("Тип", "Type"), selection: $account.type) {
                         ForEach(AccountType.allCases) { t in Text(t.label).tag(t) }
                     }
-                    TextField("Currency", text: $account.currency)
+                    TextField(Loc.s("Валюта", "Currency"), text: $account.currency)
                         .textInputAutocapitalization(.characters)
                     HStack {
-                        Text("Opening balance")
+                        Text(Loc.s("Початковий баланс", "Opening balance"))
                         Spacer()
                         TextField("0", text: $openingText)
                             .keyboardType(.numbersAndPunctuation)
@@ -92,21 +103,21 @@ struct AccountEditor: View {
                 }
                 if !isNew {
                     Section {
-                        Toggle("Archived", isOn: $account.archived)
-                        Button("Delete account", role: .destructive) {
+                        Toggle(Loc.s("В архіві", "Archived"), isOn: $account.archived)
+                        Button(Loc.s("Видалити рахунок", "Delete account"), role: .destructive) {
                             app.deleteAccount(account.id); dismiss()
                         }
                     }
                 }
             }
-            .navigationTitle(isNew ? "New account" : account.name)
+            .navigationTitle(isNew ? Loc.s("Новий рахунок", "New account") : account.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(Loc.s("Скасувати", "Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    Button(Loc.s("Зберегти", "Save")) {
                         account.openingBalance = Double(openingText.replacingOccurrences(of: ",", with: ".")) ?? 0
-                        if account.name.trimmingCharacters(in: .whitespaces).isEmpty { account.name = "Account" }
+                        if account.name.trimmingCharacters(in: .whitespaces).isEmpty { account.name = Loc.s("Рахунок", "Account") }
                         app.saveAccount(account)
                         dismiss()
                     }

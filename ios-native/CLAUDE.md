@@ -68,6 +68,21 @@ fresh-install `version == 0` block.
   `tailscale serve` (one slot per Mac — deploying replaces another app's page).
   Loopback port **8478** (eng uses 8477, namapi 8378).
 
+## Localization
+
+The app is **Ukrainian by default**, with English selectable in Settings. There
+is no `.lproj`/`Localizable.strings` — the `swiftc` build has no resource
+pipeline and the language is an explicit in-app setting, so both translations sit
+inline at the usage site via `Loc.s("український", "english")` (Ukrainian first).
+`AppState.language` is `@Published` and mirrors into `Loc.lang`, so flipping it
+re-renders every observing view. `Fmt` formatters read `Loc.locale`, and
+`Lang.defaultCurrency` proposes UAH/USD for new accounts. When adding UI text,
+always wrap it in `Loc.s`.
+
+**There is no seed data** — the app starts empty by design (`Seed.swift` was
+removed). Screens that need accounts or categories show a guiding empty state,
+and `InstructionsView` is presented on first launch (`hasSeenInstructions`).
+
 ## Conventions
 
 - Commits: Conventional Commits (`feat(spend):`, `fix(stats):`).

@@ -20,13 +20,14 @@ struct TransactionsView: View {
         NavigationStack {
             Group {
                 if app.transactions.isEmpty {
-                    ContentUnavailableView("No activity yet", systemImage: "arrow.left.arrow.right",
-                        description: Text("Add a transaction, or drag an account onto a category on the Spend tab."))
+                    ContentUnavailableView(Loc.s("Операцій ще немає", "No activity yet"), systemImage: "arrow.left.arrow.right",
+                        description: Text(Loc.s("Додайте операцію або перетягніть рахунок на категорію на вкладці «Витрати».",
+                                                "Add a transaction, or drag an account onto a category on the Spend tab.")))
                 } else {
                     List {
                         Section {
-                            Picker("Filter", selection: $filter) {
-                                Text("All").tag(TxType?.none)
+                            Picker(Loc.s("Фільтр", "Filter"), selection: $filter) {
+                                Text(Loc.s("Усі", "All")).tag(TxType?.none)
                                 ForEach(TxType.allCases) { t in Text(t.label).tag(TxType?.some(t)) }
                             }
                             .pickerStyle(.segmented)
@@ -39,7 +40,7 @@ struct TransactionsView: View {
                                     TransactionRow(tx: tx)
                                         .swipeActions {
                                             Button(role: .destructive) { app.deleteTransaction(tx.id) } label: {
-                                                Label("Delete", systemImage: "trash")
+                                                Label(Loc.s("Видалити", "Delete"), systemImage: "trash")
                                             }
                                         }
                                 }
@@ -49,7 +50,7 @@ struct TransactionsView: View {
                     }
                 }
             }
-            .navigationTitle("Activity")
+            .navigationTitle(Loc.s("Операції", "Activity"))
         }
     }
 }

@@ -7,10 +7,10 @@ struct CategoriesView: View {
 
     var body: some View {
         List {
-            section("Expense", app.expenseCategories, kind: .expense)
-            section("Income", app.incomeCategories, kind: .income)
+            section(Loc.s("Витрати", "Expense"), app.expenseCategories, kind: .expense)
+            section(Loc.s("Доходи", "Income"), app.incomeCategories, kind: .income)
         }
-        .navigationTitle("Categories")
+        .navigationTitle(Loc.s("Категорії", "Categories"))
         .sheet(item: $editing) { CategoryEditor(category: $0) }
         .sheet(item: $creatingKind) { kind in
             CategoryEditor(category: Category(name: "", kind: kind, color: palette[0],
@@ -39,12 +39,12 @@ struct CategoriesView: View {
                 .buttonStyle(.plain)
                 .swipeActions {
                     Button(role: .destructive) { app.deleteCategory(c.id) } label: {
-                        Label("Delete", systemImage: "trash")
+                        Label(Loc.s("Видалити", "Delete"), systemImage: "trash")
                     }
                 }
             }
             Button { creatingKind = kind } label: {
-                Label("Add \(title.lowercased()) category", systemImage: "plus")
+                Label(Loc.s("Додати категорію: \(title.lowercased())", "Add \(title.lowercased()) category"), systemImage: "plus")
             }
         } header: { Text(title) }
     }
@@ -60,27 +60,27 @@ struct CategoryEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $category.name)
-                    Picker("Kind", selection: $category.kind) {
+                    TextField(Loc.s("Назва", "Name"), text: $category.name)
+                    Picker(Loc.s("Тип", "Kind"), selection: $category.kind) {
                         ForEach(CategoryKind.allCases) { k in Text(k.label).tag(k) }
                     }
                 }
                 Section { IconColorPicker(icon: $category.icon, color: $category.color) }
                 if !isNew {
                     Section {
-                        Button("Delete category", role: .destructive) {
+                        Button(Loc.s("Видалити категорію", "Delete category"), role: .destructive) {
                             app.deleteCategory(category.id); dismiss()
                         }
                     }
                 }
             }
-            .navigationTitle(isNew ? "New category" : category.name)
+            .navigationTitle(isNew ? Loc.s("Нова категорія", "New category") : category.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(Loc.s("Скасувати", "Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        if category.name.trimmingCharacters(in: .whitespaces).isEmpty { category.name = "Category" }
+                    Button(Loc.s("Зберегти", "Save")) {
+                        if category.name.trimmingCharacters(in: .whitespaces).isEmpty { category.name = Loc.s("Категорія", "Category") }
                         app.saveCategory(category)
                         dismiss()
                     }
