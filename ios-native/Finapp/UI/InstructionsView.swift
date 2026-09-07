@@ -38,6 +38,10 @@ struct InstructionsView: View {
                  title: Loc.s("5. Бюджети та статистика", "5. Budgets and stats"),
                  body: Loc.s("Задайте місячний ліміт для категорії в «Бюджети», щоб бачити прогрес. На вкладці «Статистика» — діаграма витрат за місяць із розбивкою по категоріях.",
                              "Set a monthly limit for a category under Budgets to track progress. The Stats tab shows the month's spending as a donut with a per-category breakdown.")),
+            Step(symbol: "square.and.arrow.down", color: 0xFF4A6FA5,
+                 title: Loc.s("6. Імпорт виписки банку", "6. Import a bank statement"),
+                 body: Loc.s("На вкладці «Операції» (або в «Налаштуваннях») натисніть значок імпорту й оберіть виписку monobank чи a-bank (CSV або PDF). Операції розпізнаються та категоризуються — перегляньте, відредагуйте й підтвердіть; уже наявні операції позначаються як дублікати.",
+                             "On the Activity tab (or in Settings) tap the import icon and pick a monobank or a-bank statement (CSV or PDF). Transactions are parsed and categorised — review, edit and confirm; ones you already have are flagged as duplicates.")),
         ]
     }
 

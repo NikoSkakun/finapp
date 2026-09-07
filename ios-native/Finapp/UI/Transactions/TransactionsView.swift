@@ -4,6 +4,7 @@ import SwiftUI
 struct TransactionsView: View {
     @EnvironmentObject var app: AppState
     @State private var filter: TxType?
+    @State private var showImport = false
 
     private var visible: [Tx] {
         filter == nil ? app.transactions : app.transactions.filter { $0.type == filter }
@@ -51,6 +52,15 @@ struct TransactionsView: View {
                 }
             }
             .navigationTitle(Loc.s("Операції", "Activity"))
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { showImport = true } label: {
+                        Image(systemName: "square.and.arrow.down")
+                    }
+                    .accessibilityLabel(Loc.s("Імпорт виписки", "Import statement"))
+                }
+            }
+            .sheet(isPresented: $showImport) { ImportView() }
         }
     }
 }

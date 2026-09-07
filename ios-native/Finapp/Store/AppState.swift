@@ -156,6 +156,50 @@ final class AppState: ObservableObject {
                           note: note?.isEmpty == true ? nil : note))
     }
 
+    // MARK: Statement import
+
+    /// True if an existing transaction plausibly already records this statement
+    /// line — same account, type and amount on the same calendar day. Used to
+    /// pre-exclude rows the user has already imported or entered. Errs toward
+    /// flagging (a false match is only unchecked-by-default, never dropped).
+    func hasMatchingTransaction(accountId: String, type: TxType, amount: Double,
+                                date: Date, payee: String?) -> Bool {
+        let cal = Calendar.current
+        return transactions.contains { t in
+            t.accountId == accountId && t.type == type
+                && abs(t.amount - amount) < 0.005
+                && cal.isDate(t.date, inSameDayAs: date)
+        }
+    }
+
+    /// Creates the plan's new categories (reusing any that already match by
+    /// name), then inserts every planned transaction. Returns the number added.
+    @discardableResult
+    func runImport(_ plan: ImportPlan) -> Int {
+        var idForKey: [String: String] = [:]
+        for def in plan.categoriesToCreate {
+            if let existing = categories.first(where: { def.matches($0) }) {
+                idForKey[def.key] = existing.id
+            } else {
+                let c = Category(name: def.displayName, kind: def.kind, color: def.color, icon: def.icon,
+                                 sortOrder: (def.kind == .expense ? expenseCategories : incomeCategories).count)
+                try? categoryRepo.upsert(c)
+                idForKey[def.key] = c.id
+            }
+        }
+        var added = 0
+        for item in plan.items {
+            let categoryId = item.existingCategoryId ?? item.newCategoryKey.flatMap { idForKey[$0] }
+            let tx = Tx(type: item.type, amount: item.amount, accountId: plan.accountId,
+                        categoryId: categoryId, date: item.date,
+                        note: item.note, payee: item.payee)
+            try? txRepo.upsert(tx)
+            added += 1
+        }
+        reloadAll()
+        return added
+    }
+
     /// Wipe every row (accounts cascade to their transactions).
     func deleteAllData() {
         try? db.exec("DELETE FROM transactions_t; DELETE FROM budgets; DELETE FROM categories; DELETE FROM accounts;")

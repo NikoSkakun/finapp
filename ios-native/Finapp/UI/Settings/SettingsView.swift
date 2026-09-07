@@ -5,6 +5,7 @@ struct SettingsView: View {
     @State private var confirmResetTx = false
     @State private var confirmResetAll = false
     @State private var showInstructions = false
+    @State private var showImport = false
 
     var body: some View {
         Form {
@@ -24,6 +25,15 @@ struct SettingsView: View {
                 NavigationLink { BudgetsView() } label: {
                     Label(Loc.s("Бюджети", "Budgets"), systemImage: "target")
                 }
+            }
+
+            Section {
+                Button { showImport = true } label: {
+                    Label(Loc.s("Імпорт виписки банку", "Import bank statement"), systemImage: "square.and.arrow.down")
+                }
+            } footer: {
+                Text(Loc.s("Завантажте виписку monobank або a-bank (CSV чи PDF) — операції розпізнаються, категоризуються та додаються після вашого підтвердження.",
+                           "Load a monobank or a-bank statement (CSV or PDF) — transactions are parsed, categorised and added after your review."))
             }
 
             Section(Loc.s("Дані", "Data")) {
@@ -54,6 +64,7 @@ struct SettingsView: View {
         }
         .navigationTitle(Loc.s("Налаштування", "Settings"))
         .sheet(isPresented: $showInstructions) { InstructionsView() }
+        .sheet(isPresented: $showImport) { ImportView() }
         .confirmationDialog(Loc.s("Видалити всі операції?", "Delete all transactions?"),
                             isPresented: $confirmResetTx, titleVisibility: .visible) {
             Button(Loc.s("Видалити", "Delete all"), role: .destructive) { app.deleteAllTransactions() }
