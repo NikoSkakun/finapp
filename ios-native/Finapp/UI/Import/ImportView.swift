@@ -269,7 +269,15 @@ struct ImportView: View {
                 rows = buildRows(r)
                 result = r
             } catch {
-                parseError = error.localizedDescription
+                var msg = error.localizedDescription
+                // On "no transactions", append a short extraction summary so an
+                // on-device text layout that differs from desktop can be
+                // diagnosed from a screenshot.
+                if case StatementImportError.noTransactions = error,
+                   !StatementParser.lastPDFDiagnostic.isEmpty {
+                    msg += "\n\n" + StatementParser.lastPDFDiagnostic
+                }
+                parseError = msg
             }
         }
     }

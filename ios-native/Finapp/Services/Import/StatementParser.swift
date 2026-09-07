@@ -153,6 +153,11 @@ enum StatementParser {
 
     // MARK: - PDF
 
+    /// A compact preview of the last PDF text extracted — surfaced in the
+    /// "no transactions" alert so an on-device extraction that differs from the
+    /// desktop one can be diagnosed from a screenshot.
+    static private(set) var lastPDFDiagnostic = ""
+
     private static func parsePDFText(_ text: String) -> StatementParseResult {
         let bank: Bank = {
             if text.contains("АКЦЕНТ-БАНК") || text.contains("a-bank") { return .abank }
@@ -167,8 +172,8 @@ enum StatementParser {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && !isFurniture($0) }
 
-        // Assemble rows: each starts at a date-time line; the lines up to the
-        // next date-time are that row's cells.
+        // Primary: one cell per line. Each row starts at a date-time line; the
+        // lines up to the next date-time are that row's cells.
         var txs: [ParsedTx] = []
         var started = false
         var current: [String] = []
@@ -193,8 +198,99 @@ enum StatementParser {
         }
         if started { flush() }
 
+        // Fallback: some platforms' PDFKit don't emit one cell per line (cells
+        // run together with spaces, or in a different order), which starves the
+        // primary pass. Re-parse the raw text with a whitespace-agnostic pass
+        // (chunk per row, anchored on date-time + MCC + amount) and keep
+        // whichever pass recovered more rows.
+        let flat = parsePDFFlat(text)
+        if flat.count > txs.count { txs = flat }
+
+        recordDiagnostic(text: text, lines: lines.count, found: txs.count)
         let currency = txs.first?.currency ?? "UAH"
         return StatementParseResult(bank: bank, currency: currency, period: period, txs: txs)
+    }
+
+    private static func recordDiagnostic(text: String, lines: Int, found: Int) {
+        let nl = text.reduce(0) { $0 + ($1 == "\n" ? 1 : 0) }
+        let sample = text.replacingOccurrences(of: "\n", with: "⏎")
+            .trimmingCharacters(in: .whitespacesAndNewlines).prefix(140)
+        lastPDFDiagnostic = "chars=\(text.count) newlines=\(nl) lines=\(lines) parsed=\(found)\n“\(sample)”"
+    }
+
+    /// Whitespace-agnostic row extraction: splits the raw text into per-row
+    /// chunks at each date-time, then parses each chunk in isolation. Because a
+    /// chunk holds exactly one row, the regex can't bleed across rows or swallow
+    /// headers — so it works whether cells are newline- or space-separated.
+    private static func parsePDFFlat(_ text: String) -> [ParsedTx] {
+        // Drop the client-info/summary header so its dates don't start chunks.
+        var body = text
+        if let hdr = text.range(of: "після операці", options: .caseInsensitive) {
+            body = String(text[hdr.upperBound...])
+        }
+        let dtPattern = "[0-9]{2}\\.[0-9]{2}\\.[0-9]{4}\\s+[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?"
+        guard let dtRe = try? NSRegularExpression(pattern: dtPattern) else { return [] }
+        let ns = body as NSString
+        let anchors = dtRe.matches(in: body, range: NSRange(location: 0, length: ns.length))
+        guard !anchors.isEmpty else { return [] }
+
+        var out: [ParsedTx] = []
+        var seen = Set<String>()
+        for (i, m) in anchors.enumerated() {
+            let start = m.range.location
+            let end = i + 1 < anchors.count ? anchors[i + 1].range.location : ns.length
+            let chunk = ns.substring(with: NSRange(location: start, length: end - start))
+            guard let tx = parseChunk(chunk) else { continue }
+            let key = "\(Int(tx.date.timeIntervalSince1970))|\(tx.amount)|\(tx.details)"
+            if seen.insert(key).inserted { out.append(tx) }
+        }
+        return out.sorted { $0.date > $1.date }
+    }
+
+    private static let flatDate = "([0-9]{2}\\.[0-9]{2}\\.[0-9]{4}\\s+[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)"
+    private static let flatAmount = "([-\\x{2212}]?[0-9][0-9 \\x{00A0}\\x{202F}]*[.,][0-9]{2})"
+
+    /// Extracts one transaction from a single-row chunk. Tier 1 anchors on an
+    /// MCC (4 digits) before the amount — which correctly skips a decimal number
+    /// sitting inside the merchant text. Tier 2 covers rows whose MCC cell is a
+    /// dash or empty (salary, credit-limit changes).
+    private static func parseChunk(_ chunk: String) -> ParsedTx? {
+        let p1 = "^\\s*\(flatDate)\\s+(.+?)\\s+([0-9]{4})\\s+\(flatAmount)"
+        let p2 = "^\\s*\(flatDate)\\s+(.+?)\\s+(?:[\\x{2014}\\x{2013}]\\s+)?\(flatAmount)"
+        if let g = firstGroups(p1, chunk), let date = parseDate(g[1]), let amt = number(g[4]) {
+            return makeFlatTx(date: date, amount: amt, rawDetails: g[2], mcc: Int(g[3]))
+        }
+        if let g = firstGroups(p2, chunk), let date = parseDate(g[1]), let amt = number(g[3]) {
+            return makeFlatTx(date: date, amount: amt, rawDetails: g[2], mcc: nil)
+        }
+        return nil
+    }
+
+    private static func makeFlatTx(date: Date, amount: Double, rawDetails: String, mcc: Int?) -> ParsedTx? {
+        let d = rawDetails
+            .replacingOccurrences(of: "^[0-9]{4}\\*{2,}[0-9]{3,4}", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        // A row's merchant text is short; a long value means the chunk swallowed
+        // header/summary text — reject it rather than import garbage.
+        guard d.count <= 60 else { return nil }
+        for kw in ["Клієнт", "Рахунок", "Період", "Баланс", "Заборгован", "зарахуван", "витрат за", "Сторінка"] {
+            if d.contains(kw) { return nil }
+        }
+        let code = mcc.flatMap { (1000...9999).contains($0) ? $0 : nil }
+        return ParsedTx(date: date, amount: amount, details: d, mcc: code, currency: "UAH")
+    }
+
+    /// First match of `pattern` (dot matches newlines) → its capture groups as
+    /// `[full, g1, …]`, or nil if no match.
+    private static func firstGroups(_ pattern: String, _ text: String) -> [String]? {
+        guard let re = try? NSRegularExpression(pattern: pattern, options: [.dotMatchesLineSeparators]) else { return nil }
+        let ns = text as NSString
+        guard let m = re.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else { return nil }
+        return (0..<m.numberOfRanges).map { i in
+            let r = m.range(at: i)
+            return r.location == NSNotFound ? "" : ns.substring(with: r)
+        }
     }
 
     /// A line that is exactly a `dd.MM.yyyy HH:mm[:ss]` timestamp — the anchor
